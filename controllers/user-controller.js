@@ -5,6 +5,18 @@ const path = require('path')
 const fs = require('fs')
 const jwt = require('jsonwebtoken')
 
+const userPublicFields = {
+  id: true,
+  name: true,
+  avatarUrl: true,
+  bio: true,
+  location: true,
+  posts: true,
+  likes: true,
+  followers: true,
+  following: true
+}
+
 const UserController = {
   register: async (req, res) => {
     const { email, password, name } = req.body
@@ -65,6 +77,35 @@ const UserController = {
       res.status(500).json({ error: 'Internal server error' })
     }
   },
+  current: async (req, res) => {
+    try {
+      const user = await prisma.user.findUnique({
+        where: { id: req.user.userId },
+        include: {
+          followers: {
+            include: { follower: true },
+          },
+          following: {
+            include: { following: true }
+          },
+          settings: {
+            select: {
+              theme: true,
+              language: true,
+              isPrivate: true,
+            }
+          }
+        },
+      })
+      if (!user) {
+        return res.status(400).json({ error: 'User not found' })
+      }
+      res.json(user)
+    } catch (error) {
+      console.error('Current request error', error);
+      res.status(500).json({ error: 'Internal server error' })
+    }
+  },
   getUserById: async (req, res) => {
     const { id } = req.params
     const userId = req.user.userId
@@ -72,7 +113,7 @@ const UserController = {
     try {
       const user = await prisma.user.findUnique({
         where: { id },
-        include: { followers: true, following: true },
+        select: userPublicFields,
       })
       if (!user) {
         return res.status(404).json({ error: 'User not found' })
@@ -84,7 +125,34 @@ const UserController = {
       })
       res.json({ ...user, isFollowing: Boolean(findFollowing) })
     } catch (error) {
-      console.error('Get current error', error)
+      console.error('Get user by id error', error)
+      res.status(500).json({ error: 'Internal server error' })
+    }
+  },
+  getAllUsers: async (req, res) => {
+    try {
+      const { userId } = req.user
+      const users = await prisma.user.findMany(
+        {
+          where: {
+            NOT: {
+              id: userId
+            }
+          },
+          orderBy: {
+            createdAt: 'desc'
+          },
+          select: userPublicFields
+
+        }
+      )
+
+      if (!users || users.length === 0) {
+        return res.status(400).json({ error: 'No users' })
+      }
+      res.json(users)
+    } catch (error) {
+      console.error('Get all users error', error)
       res.status(500).json({ error: 'Internal server error' })
     }
   },
@@ -122,28 +190,6 @@ const UserController = {
       res.json(user)
     } catch (error) {
       console.error('Error while updating', error)
-      res.status(500).json({ error: 'Internal server error' })
-    }
-  },
-  current: async (req, res) => {
-    try {
-      const user = await prisma.user.findUnique({
-        where: { id: req.user.userId },
-        include: {
-          followers: {
-            include: { follower: true },
-          },
-          following: {
-            include: { following: true }
-          }
-        },
-      })
-      if (!user) {
-        return res.status(400).json({error: 'User not found'})
-      }
-      res.json(user)
-    } catch (error) {
-      console.error('Current request error',error);
       res.status(500).json({ error: 'Internal server error' })
     }
   },

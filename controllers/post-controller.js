@@ -41,7 +41,7 @@ const PostController = {
         ...post,
         likedByUser: post.likes.some((like) => like.userId === userId),
       }))
-      if (!posts) {
+      if (!posts || posts.length === 0) {
         return res.status(400).json({ error: 'No posts' })
       }
 

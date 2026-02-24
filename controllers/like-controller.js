@@ -19,7 +19,7 @@ const LikeController = {
        return res.status(400).json({ error: 'Like already exists' })
       }
       const like = await prisma.like.create({ data: { postId, userId } })
-      res.send(like)
+      res.json(like)
     } catch (error) {
       console.error('Error while like post', error)
       res.status(500).json({ error: 'Internal server error' })
